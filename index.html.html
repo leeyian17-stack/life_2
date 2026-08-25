@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 스마트 회의록 생성기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            body {
+                background: white;
+            }
+            .print-card {
+                box-shadow: none !important;
+                border: 1px solid #e2e8f0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+                        <i class="fa-solid font-bold fa-file-signature text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                            MeetNotes AI
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">v2.5</span>
+                        </h1>
+                        <p class="text-xs text-slate-500">스크립트 기반 AI 스마트 회의록 작성기</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-3">
+                    <button onclick="loadSampleScript('product')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2 px-3 rounded-lg transition-colors flex items-center gap-1.5">
+                        <i class="fa-solid fa-lightbulb text-amber-500"></i>
+                        <span>샘플 불러오기</span>
+                    </button>
+                    <button onclick="clearAll()" class="text-xs text-slate-500 hover:text-red-600 font-medium px-2.5 py-2 transition-colors">
+                        <i class="fa-solid fa-rotate-right mr-1"></i> 초기화
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Input Form & Script Area -->
+        <section class="lg:col-span-5 flex flex-col space-y-5 no-print">
+            
+            <!-- Metadata Form Card -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-4">
+                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                    <i class="fa-solid fa-sliders text-blue-600"></i> 회의 기본 정보 및 옵션
+                </h2>
+                
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">회의 제목 (선택)</label>
+                    <input type="text" id="meetingTitle" placeholder="예: 2026 Q3 신제품 출시 전략 회의" 
+                        class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all bg-slate-50/50 focus:bg-white">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">회의 일시</label>
+                        <input type="date" id="meetingDate" 
+                            class="w-full text-sm px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all bg-slate-50/50 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">요약 스타일</label>
+                        <select id="focusStyle" class="w-full text-sm px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all bg-slate-50/50 focus:bg-white">
+                            <option value="Standard">표준 회의록 (추천)</option>
+                            <option value="Executive">경영진 보고용 (핵심요약 중심)</option>
+                            <option value="Technical">개발 & 기술 중심 (액션아이템 상세)</option>
+                            <option value="Brief">초간단 1분 요약</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">참석자 목록 (쉼표 구문)</label>
+                    <input type="text" id="meetingAttendees" placeholder="예: 김철수 팀장, 이영희 대리, 박지훈 개발자" 
+                        class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all bg-slate-50/50 focus:bg-white">
+                </div>
+            </div>
+
+            <!-- Script Text Input Card -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex-1 flex flex-col space-y-3">
+                <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-align-left text-blue-600"></i> 회의 스크립트 입력
+                    </h2>
+                    
+                    <div class="flex items-center space-x-2">
+                        <!-- File Upload Button -->
+                        <label class="cursor-pointer text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 font-medium">
+                            <i class="fa-solid fa-file-arrow-up"></i>
+                            <span>파일 업로드</span>
+                            <input type="file" id="fileInput" accept=".txt,.srt,.vtt,.md" class="hidden" onchange="handleFileUpload(event)">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Preset Quick Buttons -->
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs text-slate-500 custom-scrollbar">
+                    <span class="whitespace-nowrap font-medium text-slate-400">샘플:</span>
+                    <button type="button" onclick="loadSampleScript('product')" class="whitespace-nowrap px-2.5 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-600 rounded-md transition-colors">🚀 신제품 기획</button>
+                    <button type="button" onclick="loadSampleScript('review')" class="whitespace-nowrap px-2.5 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-600 rounded-md transition-colors">📊 분기 실적 점검</button>
+                    <button type="button" onclick="loadSampleScript('dev')" class="whitespace-nowrap px-2.5 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-600 rounded-md transition-colors">💻 개발 킥오프</button>
+                </div>
+
+                <div class="relative flex-1 min-h-[280px]">
+                    <textarea id="scriptText" placeholder="여기에 회의 녹취록, 대화 스크립트, 음성 텍스트 변환(STT) 내용을 붙여넣으세요...&#10;&#10;예시:&#10;김철수: 이번 3분기 마케팅 예산안에 대해 논의하겠습니다.&#10;이영희: SNS 광고 비중을 20% 늘리는 것이 좋겠습니다.&#10;박지훈: 개발팀에서는 다음주까지 프로모션 페이지 제작을 완료하겠습니다." 
+                        class="w-full h-full p-4 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all text-sm leading-relaxed custom-scrollbar resize-none bg-slate-50/30 focus:bg-white"></textarea>
+                    
+                    <div id="charCounter" class="absolute bottom-3 right-3 text-[11px] font-medium text-slate-400 bg-white/90 backdrop-blur px-2 py-0.5 rounded border border-slate-200">
+                        0 글자
+                    </div>
+                </div>
+
+                <!-- Generate Action Button -->
+                <button id="generateBtn" onclick="generateMeetingMinutes()" 
+                    class="w-full py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center space-x-2 group active:scale-[0.99]">
+                    <i class="fa-solid fa-wand-magic-sparkles text-lg group-hover:rotate-12 transition-transform"></i>
+                    <span class="text-base">AI 회의록 자동 생성하기</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Right Column: Generated Output & View Tabs -->
+        <section class="lg:col-span-7 flex flex-col space-y-4">
+            
+            <!-- Output Header & Control Bar -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-3 no-print">
+                <!-- View Mode Tabs -->
+                <div class="flex bg-slate-100 p-1 rounded-xl">
+                    <button id="tabVisualBtn" onclick="switchTab('visual')" class="px-4 py-2 text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-table-cells-large"></i> 시각적 대시보드
+                    </button>
+                    <button id="tabMarkdownBtn" onclick="switchTab('markdown')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg transition-all flex items-center gap-1.5">
+                        <i class="fa-brands fa-markdown"></i> 마크다운 / 텍스트
+                    </button>
+                </div>
+
+                <!-- Action Tools -->
+                <div class="flex items-center space-x-2">
+                    <button onclick="copyToClipboard()" id="copyBtn" class="text-xs bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold py-2 px-3 rounded-lg transition-all flex items-center gap-1.5" title="복사하기">
+                        <i class="fa-regular fa-copy"></i>
+                        <span id="copyBtnText">복사</span>
+                    </button>
+                    <button onclick="downloadMarkdown()" class="text-xs bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold py-2 px-3 rounded-lg transition-all flex items-center gap-1.5" title="다운로드">
+                        <i class="fa-solid fa-file-arrow-down"></i>
+                        <span>.MD 저장</span>
+                    </button>
+                    <button onclick="window.print()" class="text-xs bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold py-2 px-3 rounded-lg transition-all flex items-center gap-1.5" title="인쇄 / PDF">
+                        <i class="fa-solid fa-print"></i>
+                        <span>인쇄 / PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Empty Placeholder State -->
+            <div id="emptyState" class="bg-white rounded-2xl p-12 shadow-sm border border-slate-200/80 flex flex-col items-center justify-center text-center flex-1 min-h-[450px]">
+                <div class="w-20 h-20 bg-blue-50 text-blue-600 rounded-3xl flex items-center justify-center text-3xl mb-4 shadow-inner">
+                    <i class="fa-solid fa-file-lines"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800 mb-2">회의록이 아직 생성되지 않았습니다</h3>
+                <p class="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
+                    왼쪽 입력창에 회의 스크립트나 대화 녹취록을 입력한 후 <br><strong class="text-slate-700">'AI 회의록 자동 생성하기'</strong> 버튼을 눌러보세요.
+                </p>
+                <div class="flex flex-wrap justify-center gap-2">
+                    <button onclick="loadSampleScript('product')" class="text-xs font-semibold px-3 py-2 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-xl transition-colors">
+                        🚀 신제품 기획 회의 샘플로 시작해보기
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading Spinner State -->
+            <div id="loadingState" class="hidden bg-white rounded-2xl p-12 shadow-sm border border-slate-200/80 flex flex-col items-center justify-center text-center flex-1 min-h-[450px]">
+                <div class="relative w-16 h-16 mb-6">
+                    <div class="absolute inset-0 rounded-full border-4 border-blue-200 border-t-blue-600 animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center text-blue-600">
+                        <i class="fa-solid fa-brain text-xl animate-pulse"></i>
+                    </div>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800 mb-2" id="loadingTitle">AI가 회의 내용을 분석 중입니다...</h3>
+                <p class="text-sm text-slate-500 max-w-md leading-relaxed" id="loadingSub">
+                    주요 요약, 안건별 결정사항, 담당자별 Action Item을 추출하고 있습니다. 잠시만 기다려주세요.
+                </p>
+            </div>
+
+            <!-- Visual Dashboard View Container -->
+            <div id="visualView" class="hidden space-y-5 flex-1">
+                
+                <!-- Main Header Banner Card -->
+                <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden print-card">
+                    <div class="absolute top-0 right-0 transform translate-x-4 -translate-y-4 opacity-10 text-white pointer-events-none">
+                        <i class="fa-solid fa-comments text-9xl"></i>
+                    </div>
+                    <div class="relative z-10 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/30">
+                                <i class="fa-solid fa-check-double text-[10px]"></i> AI 분석 완료
+                            </span>
+                            <div class="text-xs text-slate-300 flex items-center gap-3">
+                                <span id="resDate"><i class="fa-regular fa-calendar mr-1"></i> 2026-08-25</span>
+                                <span id="resAttendees"><i class="fa-solid fa-users mr-1"></i> 참석자 N/A</span>
+                            </div>
+                        </div>
+                        <h2 id="resTitle" class="text-2xl font-bold tracking-tight text-white">회의 제목</h2>
+                        <div class="bg-white/10 backdrop-blur-md rounded-xl p-3.5 border border-white/10 text-xs sm:text-sm leading-relaxed text-slate-200">
+                            <span class="font-semibold text-blue-300 block mb-1">📌 핵심 요약 (Executive Summary)</span>
+                            <p id="resSummary" class="font-normal text-slate-100"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Key Decisions Card -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-card">
+                    <h3 class="text-base font-bold text-slate-900 mb-3 flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-gavel"></i>
+                        </span>
+                        주요 결정 사항 (Key Decisions)
+                    </h3>
+                    <ul id="resDecisions" class="space-y-2.5 text-sm text-slate-700">
+                        <!-- Populated by JS -->
+                    </ul>
+                </div>
+
+                <!-- Action Items Card -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-card">
+                    <div class="flex justify-between items-center mb-3 border-b border-slate-100 pb-2.5">
+                        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-list-check"></i>
+                            </span>
+                            실행 과제 & Action Items
+                        </h3>
+                        <span id="actionItemCount" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 font-semibold text-slate-600">0개 항목</span>
+                    </div>
+                    <div id="resActionItems" class="space-y-2.5">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Discussion Topics & Agenda Breakdown -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-card">
+                    <h3 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-comments text-xs"></i>
+                        </span>
+                        주요 논의 안건 (Agenda & Key Topics)
+                    </h3>
+                    <div id="resTopics" class="space-y-4">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Next Steps Card -->
+                <div id="nextStepsCard" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-card">
+                    <h3 class="text-base font-bold text-slate-900 mb-3 flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-forward"></i>
+                        </span>
+                        후속 조치 및 차기 일정 (Next Steps)
+                    </h3>
+                    <ul id="resNextSteps" class="space-y-2 text-sm text-slate-700">
+                        <!-- Populated by JS -->
+                    </ul>
+                </div>
+
+            </div>
+
+            <!-- Markdown / Text View Container -->
+            <div id="markdownView" class="hidden flex-1 flex flex-col space-y-3">
+                <div class="flex justify-between items-center text-xs text-slate-500 px-1">
+                    <span>마크다운 형식의 회의록 전문입니다. 노션, 슬랙, 이메일에 그대로 복사해 사용하실 수 있습니다.</span>
+                </div>
+                <textarea id="markdownTextarea" readonly 
+                    class="w-full flex-1 min-h-[500px] p-5 font-mono text-xs sm:text-sm bg-slate-900 text-slate-100 rounded-2xl border border-slate-800 focus:outline-none leading-relaxed custom-scrollbar shadow-inner"></textarea>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Custom Notification Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 ease-out bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-3 z-50 border border-slate-700 pointer-events-none">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+        <span id="toastMessage" class="text-sm font-medium">안내 메시지</span>
+    </div>
+
+    <script>
+        let currentMinutesData = null;
+        let currentTab = 'visual';
+
+        // Set default date to today
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('meetingDate').value = today;
+
+            const textarea = document.getElementById('scriptText');
+            textarea.addEventListener('input', updateCharCount);
+        });
+
+        function updateCharCount() {
+            const text = document.getElementById('scriptText').value;
+            document.getElementById('charCounter').textContent = `${text.length.toLocaleString()} 글자`;
+        }
+
+        const SAMPLE_SCRIPTS = {
+            product: {
+                title: "2026 Q3 AI 챗봇 신기능 개발 및 마케팅 전략 회의",
+                attendees: "김철수 팀장, 이영희 마케팅리드, 박지훈 수석개발자, 정수진 디자이너",
+                script: `김철수: 안녕하세요 여러분, 2026년 3분기 AI 챗봇 신기능 개발 및 마케팅 전략 회의를 시작하겠습니다. 참석자 확인 부탁드립니다.
+
+이영희: 네, 마케팅팀 이영희 참석했습니다.
+박지훈: 개발팀 박지훈입니다.
+정수진: 디자인팀 정수진입니다.
+
+김철수: 좋습니다. 오늘 주요 안건은 첫째, 음성 인식이 결합된 Live AI 모드 도입 시기 결정, 둘째, 3분기 마케팅 예산 배분 건입니다. 먼저 지훈님, 개발 현황 어떻게 진행 중인가요?
+
+박지훈: 음성 기반 Live AI 모드는 현재 알파 테스트가 마무리 단계입니다. 레이턴시를 0.4초 이하로 줄이는 데 성공했고, 9월 15일 베타 오픈 가능합니다. 다만 서버 증설을 위해 인프라 예산 1,500만원 추가 승인이 필요합니다.
+
+김철수: 인프라 예산 1,500만원 승인하겠습니다. 그럼 베타 오픈 목표일은 9월 15일로 확정하죠.
+
+이영희: 마케팅 측면에서는 9월 15일 베타 오픈 시점에 맞춰 사전 예약 프로모션을 진행하고자 합니다. YouTube 및 인스타그램 숏폼 광고 예산으로 3,000만원을 요청드립니다.
+
+정수진: 사전 예약 이벤트용 Landing Page 디자인 작업은 다음주 금요일(9월 4일)까지 완료하여 공유하겠습니다.
+
+김철수: 좋습니다. 정리하겠습니다. 지훈님은 9월 10일까지 서버 증설 작업을 마치고 QA를 진행해 주세요. 영희님은 사전 예약 마케팅 시나리오를 다음주 수요일까지 확정해 주시고, 수진님은 디자인 작업 9월 4일까지 부탁드립니다. 차기 회의는 9월 7일 월요일 오전 10시에 진행하겠습니다.`
+            },
+            review: {
+                title: "2026년 상반기 매출 실적 점검 및 하반기 목표 수립 회의",
+                attendees: "강동원 이사, 한소희 영업팀장, 최민수 고객지원팀장",
+                script: `강동원: 상반기 실적을 점검해보죠. 한 팀장님, 영업 목표 달성률이 어떻게 되나요?
+
+한소희: 상반기 목표 매출 50억 대비 53억을 달성하여 106% 성과를 기록했습니다. 특히 B2B 엔터프라이즈 요금제 개편 후 대기업 고객 유치가 25% 증가한 것이 주요 원인입니다.
+
+최민수: 고객지원 측면에서는 문의 응답 시간이 평균 12분에서 4분으로 단축되어 CS 만족도가 92점으로 상승했습니다. 다만 환불 문의 비율이 전 분기 대비 2% 증가했습니다.
+
+강동원: 환불 증가 원인 분석이 필요해보이는군요. 최 팀장님, 환불 데이터 세부 분석 리포트를 이번 주 금요일까지 작성해 주세요.
+
+한소희: 하반기 목표는 65억으로 설정했습니다. 이를 위해 신규 해외 시장(일본) 진출 파트너십을 추진 중입니다.
+
+강동원: 좋습니다. 하반기 65억 목표 승인합니다. 한 팀장님은 일본 진출 제안서를 9월 10일까지 완성해주시고, 최 팀장님은 CS 환불 개선안 보고 부탁드립니다.`
+            },
+            dev: {
+                title: "클라우드 마이그레이션 프로젝트 킥오프 회의",
+                attendees: "김성태 CTO, 윤서연 DevOps 엔지니어, 임재범 백엔드 리드",
+                script: `김성태: 기존 온프레미스 서버에서 AWS 클라우드로의 완전 마이그레이션 프로젝트를 시작합니다.
+
+윤서연: 마이그레이션 아키텍처 구상은 마무리되었습니다. EKS 기반의 쿠버네티스 클러스터를 구축하여 가용성을 확보할 예정입니다. 전면 전환 목표일은 10월 31일입니다.
+
+임재범: 백엔드 DB 마이그레이션 시 데이터 손실을 방지하기 위한 듀얼 라이트(Dual Write) 기간이 최소 2주 필요합니다. 10월 1일부터 10월 15일까지 진행하면 좋겠습니다.
+
+김성태: 보안 점검도 필수입니다. 서연님은 보안 감사 체크리스트를 작성해서 9월 5일까지 공유해주세요. 재범님은 DB 마이그레이션 리허설 계획서를 다음주 화요일까지 제출해 주세요.`
+            }
+        };
+
+        function loadSampleScript(type) {
+            const data = SAMPLE_SCRIPTS[type];
+            if (!data) return;
+
+            document.getElementById('meetingTitle').value = data.title;
+            document.getElementById('meetingAttendees').value = data.attendees;
+            document.getElementById('scriptText').value = data.script;
+            updateCharCount();
+            showToast("샘플 회의 스크립트를 불러왔습니다.", "success");
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('scriptText').value = e.target.result;
+                updateCharCount();
+                showToast(`'${file.name}' 파일을 불러왔습니다.`, "success");
+            };
+            reader.readAsText(file);
+        }
+
+        async function generateMeetingMinutes() {
+            const scriptText = document.getElementById('scriptText').value.trim();
+            if (!scriptText) {
+                showToast("회의 스크립트를 입력해주세요!", "warning");
+                return;
+            }
+
+            const title = document.getElementById('meetingTitle').value.trim() || "회의록";
+            const date = document.getElementById('meetingDate').value || new Date().toISOString().split('T')[0];
+            const attendees = document.getElementById('meetingAttendees').value.trim() || "참석자 미기재";
+            const focusStyle = document.getElementById('focusStyle').value;
+
+            // UI State change
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('visualView').classList.add('hidden');
+            document.getElementById('markdownView').classList.add('hidden');
+            document.getElementById('loadingState').classList.remove('hidden');
+
+            const systemPrompt = `너는 전문 회의록 작성 및 수석 비서 AI이다. 제공된 회의 대화 스크립트를 엄밀하게 분석하여 완벽하게 구조화된 한국어 회의록을 작성한다.`;
+
+            const userPrompt = `다음 회의 정보와 대화 스크립트를 바탕으로 회의록을 작성해라.
+
+[회의 제목]: ${title}
+[회의 일시]: ${date}
+[참석자]: ${attendees}
+[요약 스타일]: ${focusStyle}
+
+[회의 대화 스크립트]:
+${scriptText}`;
+
+            // Payload definition with structured JSON schema
+            const payload = {
+                contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            title: { type: "STRING" },
+                            date: { type: "STRING" },
+                            summary: { type: "STRING" },
+                            decisions: {
+                                type: "ARRAY",
+                                items: { type: "STRING" }
+                            },
+                            actionItems: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        task: { type: "STRING" },
+                                        assignee: { type: "STRING" },
+                                        deadline: { type: "STRING" },
+                                        priority: { type: "STRING" }
+                                    },
+                                    required: ["task", "assignee"]
+                                }
+                            },
+                            topics: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        topic: { type: "STRING" },
+                                        details: {
+                                            type: "ARRAY",
+                                            items: { type: "STRING" }
+                                        }
+                                    },
+                                    required: ["topic", "details"]
+                                }
+                            },
+                            nextSteps: {
+                                type: "ARRAY",
+                                items: { type: "STRING" }
+                            }
+                        },
+                        required: ["title", "summary", "decisions", "actionItems", "topics"]
+                    }
+                }
+            };
+
+            const apiKey = ""; // Built-in empty key placeholder for canvas environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            try {
+                const response = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (!jsonText) {
+                    throw new Error("AI 응답 데이터를 가져오지 못했습니다.");
+                }
+
+                const parsedData = JSON.parse(jsonText);
+                // Attach form metadata if missing
+                parsedData.attendees = attendees;
+                if (!parsedData.date) parsedData.date = date;
+                if (!parsedData.title) parsedData.title = title;
+
+                currentMinutesData = parsedData;
+                
+                // Render Visual and Markdown views
+                renderVisualDashboard(parsedData);
+                renderMarkdownView(parsedData);
+
+                document.getElementById('loadingState').classList.add('hidden');
+                switchTab(currentTab);
+                showToast("회의록 생성이 완료되었습니다!", "success");
+
+            } catch (error) {
+                console.error("Meeting Minutes Generation Error:", error);
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('emptyState').classList.remove('hidden');
+                showToast("회의록 생성 중 오류가 발생했습니다. 다시 시도해 주세요.", "error");
+            }
+        }
+
+        async function fetchWithBackoff(url, options, maxRetries = 3) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const res = await fetch(url, options);
+                    if (res.ok) return res;
+                    if (res.status === 429) {
+                        await new Promise(r => setTimeout(r, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    throw new Error(`API Error Status: ${res.status}`);
+                } catch (err) {
+                    if (i === maxRetries - 1) throw err;
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        function renderVisualDashboard(data) {
+            document.getElementById('resTitle').textContent = data.title;
+            document.getElementById('resDate').innerHTML = `<i class="fa-regular fa-calendar mr-1"></i> ${data.date}`;
+            document.getElementById('resAttendees').innerHTML = `<i class="fa-solid fa-users mr-1"></i> ${data.attendees}`;
+            document.getElementById('resSummary').textContent = data.summary;
+
+            // Key Decisions
+            const decisionsEl = document.getElementById('resDecisions');
+            decisionsEl.innerHTML = '';
+            if (data.decisions && data.decisions.length > 0) {
+                data.decisions.forEach(item => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-start gap-2.5 bg-emerald-50/60 p-3 rounded-xl border border-emerald-100/80';
+                    li.innerHTML = `
+                        <i class="fa-solid fa-circle-check text-emerald-600 mt-0.5 text-base"></i>
+                        <span class="font-medium">${escapeHtml(item)}</span>
+                    `;
+                    decisionsEl.appendChild(li);
+                });
+            } else {
+                decisionsEl.innerHTML = '<li class="text-xs text-slate-400 italic">특별한 상정 결정 사항이 없습니다.</li>';
+            }
+
+            // Action Items
+            const actionEl = document.getElementById('resActionItems');
+            actionEl.innerHTML = '';
+            const actionItems = data.actionItems || [];
+            document.getElementById('actionItemCount').textContent = `${actionItems.length}개 항목`;
+
+            if (actionItems.length > 0) {
+                actionItems.forEach((item, index) => {
+                    const priorityColor = item.priority === 'High' ? 'bg-red-100 text-red-700 border-red-200' :
+                                         item.priority === 'Medium' ? 'bg-amber-100 text-amber-700 border-amber-200' :
+                                         'bg-slate-100 text-slate-700 border-slate-200';
+                    const priorityText = item.priority ? item.priority : 'Normal';
+
+                    const card = document.createElement('div');
+                    card.className = 'flex items-center justify-between p-3.5 bg-slate-50 hover:bg-blue-50/40 rounded-xl border border-slate-200/80 transition-colors group';
+                    card.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <input type="checkbox" id="action_${index}" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer">
+                            <label for="action_${index}" class="text-sm font-medium text-slate-800 cursor-pointer select-none leading-tight">
+                                ${escapeHtml(item.task)}
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0 text-xs">
+                            <span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 font-bold flex items-center gap-1">
+                                <i class="fa-solid fa-user text-[10px]"></i> ${escapeHtml(item.assignee || '미지정')}
+                            </span>
+                            ${item.deadline ? `
+                                <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 font-medium hidden sm:inline-block">
+                                    📅 ${escapeHtml(item.deadline)}
+                                </span>
+                            ` : ''}
+                        </div>
+                    `;
+                    actionEl.appendChild(card);
+                });
+            } else {
+                actionEl.innerHTML = '<p class="text-xs text-slate-400 italic py-2">추출된 Action Item이 없습니다.</p>';
+            }
+
+            // Topics & Agendas
+            const topicsEl = document.getElementById('resTopics');
+            topicsEl.innerHTML = '';
+            if (data.topics && data.topics.length > 0) {
+                data.topics.forEach((topic, idx) => {
+                    const block = document.createElement('div');
+                    block.className = 'bg-slate-50/80 rounded-xl p-4 border border-slate-200/70 space-y-2';
+                    
+                    let detailsHtml = '';
+                    if (topic.details && topic.details.length > 0) {
+                        detailsHtml = `<ul class="list-disc list-inside space-y-1 text-xs sm:text-sm text-slate-600 pl-1">
+                            ${topic.details.map(d => `<li>${escapeHtml(d)}</li>`).join('')}
+                        </ul>`;
+                    }
+
+                    block.innerHTML = `
+                        <h4 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-purple-200 text-purple-800 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
+                            ${escapeHtml(topic.topic)}
+                        </h4>
+                        ${detailsHtml}
+                    `;
+                    topicsEl.appendChild(block);
+                });
+            }
+
+            // Next Steps
+            const nextEl = document.getElementById('resNextSteps');
+            nextEl.innerHTML = '';
+            if (data.nextSteps && data.nextSteps.length > 0) {
+                data.nextSteps.forEach(step => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center gap-2 text-sm text-slate-700 bg-amber-50/50 p-2.5 rounded-lg border border-amber-100/60';
+                    li.innerHTML = `<i class="fa-solid fa-arrow-right text-amber-600 text-xs"></i> <span>${escapeHtml(step)}</span>`;
+                    nextEl.appendChild(li);
+                });
+            } else {
+                document.getElementById('nextStepsCard').classList.add('hidden');
+            }
+        }
+
+        function renderMarkdownView(data) {
+            let md = `# 📝 ${data.title}\n\n`;
+            md += `- **일시**: ${data.date}\n`;
+            md += `- **참석자**: ${data.attendees}\n\n`;
+            md += `--- \n\n`;
+            md += `## 📌 핵심 요약 (Executive Summary)\n${data.summary}\n\n`;
+
+            md += `## 🎯 주요 결정 사항 (Key Decisions)\n`;
+            if (data.decisions && data.decisions.length > 0) {
+                data.decisions.forEach(d => {
+                    md += `- ✅ ${d}\n`;
+                });
+            } else {
+                md += `*(상정된 결정 사항 없음)*\n`;
+            }
+            md += `\n`;
+
+            md += `## 📋 실행 과제 (Action Items)\n`;
+            if (data.actionItems && data.actionItems.length > 0) {
+                data.actionItems.forEach(item => {
+                    const deadlineStr = item.deadline ? ` (~${item.deadline})` : '';
+                    md += `- [ ] **[${item.assignee || '미지정'}]** ${item.task}${deadlineStr}\n`;
+                });
+            } else {
+                md += `*(등록된 Action Item 없음)*\n`;
+            }
+            md += `\n`;
+
+            md += `## 💬 주요 논의 안건 (Agenda & Topics)\n`;
+            if (data.topics && data.topics.length > 0) {
+                data.topics.forEach((topic, idx) => {
+                    md += `### ${idx + 1}. ${topic.topic}\n`;
+                    if (topic.details) {
+                        topic.details.forEach(detail => {
+                            md += `- ${detail}\n`;
+                        });
+                    }
+                    md += `\n`;
+                });
+            }
+
+            if (data.nextSteps && data.nextSteps.length > 0) {
+                md += `## 🚀 후속 조치 (Next Steps)\n`;
+                data.nextSteps.forEach(step => {
+                    md += `- ➡️ ${step}\n`;
+                });
+            }
+
+            document.getElementById('markdownTextarea').value = md;
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            const visualBtn = document.getElementById('tabVisualBtn');
+            const markdownBtn = document.getElementById('tabMarkdownBtn');
+
+            const visualView = document.getElementById('visualView');
+            const markdownView = document.getElementById('markdownView');
+
+            if (!currentMinutesData) return;
+
+            if (tab === 'visual') {
+                visualBtn.className = "px-4 py-2 text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm flex items-center gap-1.5";
+                markdownBtn.className = "px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg transition-all flex items-center gap-1.5";
+                
+                visualView.classList.remove('hidden');
+                markdownView.classList.add('hidden');
+            } else {
+                markdownBtn.className = "px-4 py-2 text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm flex items-center gap-1.5";
+                visualBtn.className = "px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg transition-all flex items-center gap-1.5";
+
+                markdownView.classList.remove('hidden');
+                visualView.classList.add('hidden');
+            }
+        }
+
+        function copyToClipboard() {
+            if (!currentMinutesData) {
+                showToast("복사할 회의록 데이터가 없습니다.", "warning");
+                return;
+            }
+
+            const textToCopy = document.getElementById('markdownTextarea').value;
+            
+            // Using execCommand for iframe compatibility
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = textToCopy;
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            
+            try {
+                document.execCommand('copy');
+                const btnText = document.getElementById('copyBtnText');
+                btnText.textContent = "복사됨!";
+                showToast("클립보드에 회의록 마크다운이 복사되었습니다.", "success");
+                setTimeout(() => {
+                    btnText.textContent = "복사";
+                }, 2000);
+            } catch (err) {
+                showToast("복사에 실패했습니다.", "error");
+            } finally {
+                document.body.removeChild(tempTextarea);
+            }
+        }
+
+        function downloadMarkdown() {
+            if (!currentMinutesData) {
+                showToast("저장할 회의록이 없습니다.", "warning");
+                return;
+            }
+
+            const text = document.getElementById('markdownTextarea').value;
+            const blob = new Blob([text], { type: 'text/markdown;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            
+            const titleSafe = (currentMinutesData.title || "회의록").replace(/[^a-zA-Z0-9가-힣]/g, "_");
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${titleSafe}_${currentMinutesData.date}.md`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(".md 파일이 다운로드되었습니다.", "success");
+        }
+
+        function clearAll() {
+            document.getElementById('meetingTitle').value = '';
+            document.getElementById('meetingAttendees').value = '';
+            document.getElementById('scriptText').value = '';
+            document.getElementById('visualView').classList.add('hidden');
+            document.getElementById('markdownView').classList.add('hidden');
+            document.getElementById('loadingState').classList.add('hidden');
+            document.getElementById('emptyState').classList.remove('hidden');
+            currentMinutesData = null;
+            updateCharCount();
+            showToast("모든 내용이 초기화되었습니다.", "info");
+        }
+
+        function showToast(message, type = "info") {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.textContent = message;
+
+            if (type === "success") {
+                toastIcon.className = "fa-solid fa-circle-check text-emerald-400 text-lg";
+            } else if (type === "error") {
+                toastIcon.className = "fa-solid fa-circle-exclamation text-red-400 text-lg";
+            } else if (type === "warning") {
+                toastIcon.className = "fa-solid fa-triangle-exclamation text-amber-400 text-lg";
+            } else {
+                toastIcon.className = "fa-solid fa-circle-info text-blue-400 text-lg";
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
